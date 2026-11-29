@@ -8,7 +8,6 @@ BOLD="C\\:/Windows/Fonts/msyhbd.ttc"
 REG="C\\:/Windows/Fonts/msyh.ttc"
 MONO="C\\:/Windows/Fonts/consola.ttf"
 A="/c/Users/Administrator/Documents/Rhythm Doctor/DetRender/level_20261129_164952/out.mp4"
-C="/c/Users/Administrator/Documents/Rhythm Doctor/DetRender/main_20261129_015912/out.mp4"
 OUT="/c/Users/Administrator/Documents/RDDetRender-promo-1080p60.mp4"
 BASE="-hide_banner -loglevel error -y"
 
@@ -31,7 +30,7 @@ drawtext=fontfile='$REG':text='第 N 帧就是第 N 帧，时钟重定向后卡�
   -t 7 -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s2.mp4
 
 # ---------------------------------------------------------------- 3. footage B (7 s)
-"$FF" $BASE -ss 27 -t 7 -i "$C" -vf "\
+"$FF" $BASE -ss 103 -t 7 -i "$A" -vf "\
 scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=60,\
 drawbox=x=0:y=800:w=1920:h=280:color=0x0B0D12@0.78:t=fill,\
 drawbox=x=96:y=872:w=64:h=4:color=0xE23B3B@1:t=fill,\
