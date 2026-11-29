@@ -55,8 +55,11 @@ function Find-SteamGameDir {
     }
 
     foreach ($drive in @('C:', 'D:', 'E:', 'F:', 'G:')) {
+        $root = $drive + '\'
+        # a drive letter that is not mounted throws inside Join-Path, so probe it first
+        if (-not (Test-Path $root)) { continue }
         foreach ($base in @('Steam', 'SteamLibrary', 'Games\Steam', 'Program Files (x86)\Steam', 'Program Files\Steam')) {
-            $candidates.Add((Join-Path ($drive + '\') (Join-Path $base 'steamapps\common\Rhythm Doctor')))
+            $candidates.Add((Join-Path $root (Join-Path $base 'steamapps\common\Rhythm Doctor')))
         }
     }
 
