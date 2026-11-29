@@ -35,6 +35,10 @@ namespace RDDetRender.BepInExPatcher
                 // its own assembly, so patching only Assembly-CSharp leaves those animations on the
                 // wall clock: they finish in a fraction of the frames the render actually captures.
                 yield return "TempoStudio.Core.dll";
+                // CameraFilterPack image effects read Time.deltaTime in OnRenderImage. Levels that
+                // use none of them never touch this assembly, but the on-disk installer patches it,
+                // and the two modes should produce the same picture.
+                yield return "Assembly-CSharp-firstpass.dll";
             }
         }
 
@@ -87,7 +91,8 @@ namespace RDDetRender.BepInExPatcher
             if (assembly == null) return;
             string name = assembly.Name.Name;
             Plog("Patch(" + name + ") called");
-            if (name != "Assembly-CSharp" && name != "DOTween" && name != "TempoStudio.Core") return;
+            if (name != "Assembly-CSharp" && name != "DOTween" && name != "TempoStudio.Core" &&
+                name != "Assembly-CSharp-firstpass") return;
             ModuleDefinition module = assembly.MainModule;
 
             // Cecil may need to resolve DOTween/Unity references while importing hook parameters.
