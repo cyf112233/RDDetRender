@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\build\pack-release.ps1 -WithBepInEx   # + compat asset
 #
 # Assets
-#   RDDetRender-<ver>-win64-native.zip   standard install, GraalVM native panel (254 MB, no JRE)
+#   RDDetRender-<ver>-win64-native.zip   standard install, GraalVM native panel (~144 MB, no JRE)
 #   RDDetRender-<ver>-win64-jvm.zip      standard install, jpackage panel (111 MB, trimmed JRE)
 #   RDDetRender-<ver>-jvm.zip            macOS / Linux, BepInEx mode, panel-jvm (needs Java 21+)
 #   RDDetRender-<ver>-win64-bepinex.zip  optional: BepInEx mode for machines with other mods

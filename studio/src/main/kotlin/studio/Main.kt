@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import dev.nucleusframework.graalvm.GraalVmInitializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,6 +78,11 @@ class AppState {
 }
 
 fun main(args: Array<String>) {
+    // Inside a GraalVM image there is no java.home and no AWT native libs on java.library.path.
+    // Nucleus's initializer points both at the folder holding this executable and loads
+    // libfontmanager, which is exactly what the hand-written bootstrap used to do piecemeal.
+    // On a normal JVM it is a no-op path, but isNativeImage() keeps it explicit.
+    if (GraalVmInitializer.isNativeImage) GraalVmInitializer.initialize()
     selectRenderBackend()
     ensureJavaHome()
     System.getProperty("studio.embedtest")?.let { dir ->

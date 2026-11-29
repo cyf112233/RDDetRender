@@ -148,8 +148,13 @@ Linux   : DetRender\panel\bin\RDDetRenderStudio → DetRender\panel-jvm\run.sh
 
 ## 从源码构建
 
-需要 Windows + PowerShell 5.1 + .NET Framework 4.8（编译 C# 与打包）；面板需要 JDK；
-GraalVM native 面板还需要 MSVC 与 Liberica NIK（可选，约 795 MB）。
+需要 Windows + PowerShell 5.1 + .NET Framework 4.8（编译 C# 与打包）；面板需要 JDK 21+；
+native 面板另外需要 MSVC（VS 2022 的「使用 C++ 的桌面开发」）和一个 GraalVM 25。
+面板的 native-image 走 [Nucleus](https://nucleusframework.dev) 的 `packageGraalvmNative`：
+reflection / resource / JNI 元数据（含 AWT、Java2D、Skiko、jawt.dll、skiko.dll）由插件自动生成，
+仓库里没有手写的 JSON，也不再需要 native-image-agent 跑一遍。Nucleus 默认会自己下载 GraalVM CE；
+下载不畅时把 `GRAALVM_HOME` 指向本机 GraalVM（Liberica NIK 的 full 包也可以，脚本也会自动扫描
+`tools\graalvm` 与 `tools\nik`）。
 
 ```powershell
 # 1. C# 侧：渲染器 + 磁盘补丁器（输出到 build\out）
