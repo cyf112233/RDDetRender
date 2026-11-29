@@ -1,0 +1,33 @@
+# ---- build products -------------------------------------------------------
+/build/*.rsp
+/build/out/
+/RDDetRender.dll
+/RDDetRender.Patcher.exe
+/Mono.Cecil.dll
+/panel/
+/panel-native/
+/panel-jvm/
+/dist/
+/release/
+/sfxcache/
+/log.txt
+/config.txt
+
+# ---- toolchain (downloaded by the build scripts) ------------------------
+/tools/
+
+# ---- gradle / kotlin ------------------------------------------------------
+/studio/.gradle/
+/studio/.kotlin/
+/studio/build/
+/studio/local.properties
+*.class
+
+# ---- editor / OS ----------------------------------------------------------
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db

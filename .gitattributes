@@ -1,0 +1,21 @@
+* text=auto
+
+# PowerShell 5.1 on a zh-CN host reads these as ANSI unless the file keeps its UTF-8 BOM and
+# CRLF endings, so let git normalise the line endings but never touch the encoding.
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+
+# Installers are fetched with curl and piped into sh: LF only.
+*.sh text eol=lf
+/studio/gradlew text eol=lf
+
+*.cs text eol=crlf
+*.kt text eol=lf
+*.kts text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.zip binary
+*.dll binary
+*.exe binary
+*.png binary
+*.ico binary
