@@ -14,8 +14,8 @@ BASE="-hide_banner -loglevel error -y"
 BG="color=c=0x0B0D12:s=1920x1080:d=%s:r=60"
 
 # ---------------------------------------------------------------- soundtrack (57 s, from the footage)
-"$FF" $BASE -ss 55 -t 57 -i "$A" -vn \
-  -af "afade=t=in:st=0:d=1.5,afade=t=out:st=55.0:d=2.0,volume=0.85" \
+"$FF" $BASE -ss 55 -t 66 -i "$A" -vn \
+  -af "afade=t=in:st=0:d=1.5,afade=t=out:st=63.5:d=2.0,volume=0.85" \
   -c:a pcm_s16le song.wav
 
 # ---------------------------------------------------------------- 1. title (6 s)
@@ -70,7 +70,16 @@ drawbox=x=224:y=586:w=10:h=10:color=0xE23B3B@1:t=fill,\
 drawtext=fontfile='$REG':text='声音和画面，一拍不差':fontcolor=0xE3E6EA:fontsize=36:x=264:y=570" \
   -t 9 -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s5.mp4
 
-# ---------------------------------------------------------------- 6. how to use (9 s)
+# ---------------------------------------------------------------- 6. limitation, plain card (9 s)
+"$FF" $BASE -f lavfi -i "$(printf "$BG" 9)" -vf "\
+drawtext=fontfile='$BOLD':text='先说清楚一件事':fontcolor=0xE23B3B:fontsize=30:x=220:y=238,\
+drawbox=x=220:y=292:w=64:h=4:color=0xE23B3B@1:t=fill,\
+drawtext=fontfile='$BOLD':text='只支持只用一首歌的关卡':fontcolor=0xFFFFFF:fontsize=62:x=220:y=322,\
+drawtext=fontfile='$REG':text='一张谱面只放一次「播放音乐」':fontcolor=0xC7CCD3:fontsize=38:x=220:y=470,\
+drawtext=fontfile='$REG':text='放了第二首的话，视频里也只会响第一首':fontcolor=0xC7CCD3:fontsize=38:x=220:y=556" \
+  -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s6.mp4
+
+# ---------------------------------------------------------------- 7. how to use (9 s)
 "$FF" $BASE -ss 130 -t 9 -i "$A" -vf "\
 scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=60,\
 eq=brightness=-0.34:saturation=0.45,\
@@ -84,19 +93,19 @@ drawtext=fontfile='$BOLD':text='2':fontcolor=0xE23B3B:fontsize=34:x=224:y=482,\
 drawtext=fontfile='$REG':text='左上角菜单选 Deterministic Render':fontcolor=0xE3E6EA:fontsize=34:x=270:y=476,\
 drawtext=fontfile='$BOLD':text='3':fontcolor=0xE23B3B:fontsize=34:x=224:y=560,\
 drawtext=fontfile='$REG':text='选好帧率，点 Start':fontcolor=0xE3E6EA:fontsize=34:x=270:y=554" \
-  -t 9 -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s6.mp4
+  -t 9 -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s7.mp4
 
-# ---------------------------------------------------------------- 7. install (6 s)
+# ---------------------------------------------------------------- 8. install (6 s)
 "$FF" $BASE -f lavfi -i "$(printf "$BG" 6)" -vf "\
 drawtext=fontfile='$REG':text='安装':fontcolor=0x5C6470:fontsize=26:x=(w-text_w)/2:y=300,\
 drawtext=fontfile='$MONO':textfile='cmd.txt':fontcolor=0xE3E6EA:fontsize=28:x=(w-text_w)/2:y=362,\
 drawtext=fontfile='$REG':text='github.com/cyf112233/RDDetRender':fontcolor=0x9AA3AF:fontsize=30:x=(w-text_w)/2:y=452,\
 drawtext=fontfile='$REG':text='Windows 一键安装，不用再装别的 mod':fontcolor=0x4E5661:fontsize=26:x=(w-text_w)/2:y=560,\
 fade=t=out:st=5.3:d=0.7" \
-  -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s7.mp4
+  -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s8.mp4
 
 # ---------------------------------------------------------------- concat + mux
-printf "file 's1.mp4'\nfile 's2.mp4'\nfile 's3.mp4'\nfile 's4.mp4'\nfile 's5.mp4'\nfile 's6.mp4'\nfile 's7.mp4'\n" > list.txt
+printf "file 's1.mp4'\nfile 's2.mp4'\nfile 's3.mp4'\nfile 's4.mp4'\nfile 's5.mp4'\nfile 's6.mp4'\nfile 's7.mp4'\nfile 's8.mp4'\n" > list.txt
 "$FF" $BASE -f concat -safe 0 -i list.txt -i song.wav \
   -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "$OUT"
 
