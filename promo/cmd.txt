@@ -1,0 +1,1 @@
+irm https://raw.githubusercontent.com/cyf112233/RDDetRender/main/install.ps1 | iex
