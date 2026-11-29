@@ -1,7 +1,7 @@
 #!/bin/sh
 # install.sh - RD DetRender installer for macOS and Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/OWNER/rd-detrender/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/cyf112233/RDDetRender/main/install.sh | sh
 #
 #   ./install.sh                       # auto-detect Rhythm Doctor
 #   ./install.sh --game-dir "/path/Rhythm Doctor"
@@ -20,7 +20,7 @@
 
 set -eu
 
-REPO_DEFAULT="OWNER/rd-detrender"
+REPO_DEFAULT="cyf112233/RDDetRender"
 APP_VERSION="1.2.0"
 BEPINEX_VERSION="5.4.23.6"
 

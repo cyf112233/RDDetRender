@@ -1,6 +1,6 @@
 ﻿# install.ps1 - one-command installer for RD DetRender on Windows.
 #
-#   irm https://github.com/OWNER/rd-detrender/raw/main/install.ps1 | iex
+#   irm https://github.com/cyf112233/RDDetRender/raw/main/install.ps1 | iex
 #
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1                     # auto-detect the game
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -GameDir "D:\...\Rhythm Doctor"
@@ -25,7 +25,7 @@ param(
     [switch]$Jvm,
     [switch]$BepInEx,
     [string]$FromZip,
-    [string]$Repo = 'OWNER/rd-detrender'
+    [string]$Repo = 'cyf112233/RDDetRender'
 )
 
 $ErrorActionPreference = 'Stop'

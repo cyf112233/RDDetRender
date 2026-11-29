@@ -18,28 +18,21 @@
 
 ## 安装
 
-> 仓库 slug 目前是占位符 `OWNER/rd-detrender`。建好 GitHub 仓库后把 README 与两个安装脚本里的
-> `OWNER` 全部换掉：
->
-> ```sh
-> grep -rl OWNER . | xargs sed -i 's/OWNER/你的账号/g'
-> ```
-
 ### Windows（PowerShell）
 
 标准安装，**不需要 BepInEx**：
 
 ```powershell
-irm https://raw.githubusercontent.com/OWNER/rd-detrender/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/cyf112233/RDDetRender/main/install.ps1 | iex
 ```
 
 指定游戏目录 / 换面板 / 兼容模式：
 
 ```powershell
 # 指定游戏目录（默认自动找 Steam 库）
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/OWNER/rd-detrender/main/install.ps1))) -GameDir "D:\Steam\steamapps\common\Rhythm Doctor"
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/cyf112233/RDDetRender/main/install.ps1))) -GameDir "D:\Steam\steamapps\common\Rhythm Doctor"
 
-# 用 jpackage 面板（111 MB，自带裁剪 JRE）而不是 native 面板（254 MB，启动更快）
+# 用 jpackage 面板（112 MB，自带裁剪 JRE）而不是 native 面板（144 MB，启动更快）
 ... -Jvm
 
 # BepInEx 兼容模式：给已经装了别的 BepInEx mod 的机器（内存补丁，不改写游戏文件）
@@ -49,7 +42,7 @@ irm https://raw.githubusercontent.com/OWNER/rd-detrender/main/install.ps1 | iex
 ### macOS / Linux（bash）
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/OWNER/rd-detrender/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/cyf112233/RDDetRender/main/install.sh | sh
 ```
 
 ```sh
@@ -111,8 +104,8 @@ BepInEx 模式的构建脚本在 [`optional/bepinex/`](optional/bepinex/)，产�
 
 | 面板 | 体积 | 平台 | 说明 |
 |---|---|---|---|
-| `panel-native` | 254 MB | Windows x64 | GraalVM native image，无 JRE，启动最快 |
-| `panel` | 111 MB | Windows x64 | jpackage app image，带裁剪 JRE，兼容性最好（Win7 + OpenGL 回退） |
+| `panel-native` | 144 MB | Windows x64 | GraalVM native image，无 JRE，启动最快 |
+| `panel` | 112 MB | Windows x64 | jpackage app image，带裁剪 JRE，兼容性最好（Win7 + OpenGL 回退） |
 | `panel-jvm` | 34 MB | 全平台 | jar 集合 + `run.sh` / `run.cmd`，用系统 Java 21+ |
 
 mod 启动面板时按这个顺序找：
