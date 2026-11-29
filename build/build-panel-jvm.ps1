@@ -86,7 +86,8 @@ if ($JarOnly) {
         'case "$(uname -s)" in Darwin) FLAGS="-XstartOnFirstThread";; esac',
         'exec "$JAVA" $FLAGS -Xmx1536m -cp "$DIR/libs/*" studio.MainKt "$@"'
     )
-    [IO.File]::WriteAllLines((Join-Path $panelJvm 'run.sh'), [string[]]$runSh, (New-Object Text.UTF8Encoding($false)))
+    # LF only: this file is executed by /bin/sh, and a CRLF shebang fails with a cryptic error.
+    [IO.File]::WriteAllText((Join-Path $panelJvm 'run.sh'), (($runSh -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
 
     $runCmd = @(
         '@echo off',
