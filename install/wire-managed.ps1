@@ -67,8 +67,10 @@ if ($idx -lt 0) {
     $types[$idx] = 16
 }
 if ($names.Count -ne $types.Count) { throw 'ScriptingAssemblies.json: names/types length mismatch' }
-@{ names = @($names); types = @($types) } | ConvertTo-Json -Depth 5 |
-    Set-Content -LiteralPath $saPath -Encoding UTF8
+# UTF-8 *without* BOM: Unity 6 parses these two files before the managed runtime is up, and a BOM
+# there kills the process in "Begin MonoManager ReloadAssembly" with a mono-internals stack trace.
+$saJson = @{ names = @($names); types = @($types) } | ConvertTo-Json -Depth 5
+[IO.File]::WriteAllText($saPath, $saJson, (New-Object System.Text.UTF8Encoding($false)))
 Ok ("registered (assembly count: " + $names.Count + ")")
 
 # ---------------------------------------------------------------------------------------------
@@ -95,6 +97,6 @@ if (-not $has) {
         isUnityClass = $false
     })
 }
-@{ root = @($list) } | ConvertTo-Json -Depth 6 |
-    Set-Content -LiteralPath $riPath -Encoding UTF8
+$riJson = @{ root = @($list) } | ConvertTo-Json -Depth 6
+[IO.File]::WriteAllText($riPath, $riJson, (New-Object System.Text.UTF8Encoding($false)))
 Ok ("Bootstrap.Init registered (entry count: " + $list.Count + ")")

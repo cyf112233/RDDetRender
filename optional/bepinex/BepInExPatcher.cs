@@ -31,6 +31,10 @@ namespace RDDetRender.BepInExPatcher
                 // The on-disk installer could never write this file (it is mapped while the game
                 // runs), so doing it here is the only way those tweens follow the render clock.
                 yield return "DOTween.dll";
+                // TempoStudio.TSUnity drives every BPM / sprite animation from dspTime. It lives in
+                // its own assembly, so patching only Assembly-CSharp leaves those animations on the
+                // wall clock: they finish in a fraction of the frames the render actually captures.
+                yield return "TempoStudio.Core.dll";
             }
         }
 
@@ -83,7 +87,7 @@ namespace RDDetRender.BepInExPatcher
             if (assembly == null) return;
             string name = assembly.Name.Name;
             Plog("Patch(" + name + ") called");
-            if (name != "Assembly-CSharp" && name != "DOTween") return;
+            if (name != "Assembly-CSharp" && name != "DOTween" && name != "TempoStudio.Core") return;
             ModuleDefinition module = assembly.MainModule;
 
             // Cecil may need to resolve DOTween/Unity references while importing hook parameters.
@@ -104,10 +108,10 @@ namespace RDDetRender.BepInExPatcher
             foreach (TypeDefinition type in module.Types)
                 replaced += PatchClocks(type, clocks, includeDelta);
 
-            if (name == "DOTween")
+            if (name != "Assembly-CSharp")
             {
-                Plog("  DOTween clocks=" + replaced);
-                Console.WriteLine("[RDDetRender] patched " + replaced + " clock call site(s) in DOTween.dll");
+                Plog("  " + name + " clocks=" + replaced);
+                Console.WriteLine("[RDDetRender] patched " + replaced + " clock call site(s) in " + name);
                 return;
             }
 
