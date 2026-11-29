@@ -49,13 +49,26 @@ if (-not $GameDir) { $GameDir = Find-Game }
 if (-not $GameDir) { Write-Host 'Rhythm Doctor not found. Pass -GameDir.' -ForegroundColor Red; exit 1 }
 $GameDir = $GameDir.TrimEnd('\')
 
-if (Get-Process -Name 'Rhythm Doctor' -ErrorAction SilentlyContinue) {
-    Write-Host 'Close Rhythm Doctor first.' -ForegroundColor Red
-    exit 1
+foreach ($p in (Get-Process -Name 'Rhythm Doctor' -ErrorAction SilentlyContinue)) {
+    try {
+        if ($p.Path -and ((Split-Path -Parent $p.Path).TrimEnd('\') -eq $GameDir.TrimEnd('\'))) {
+            Write-Host 'Close Rhythm Doctor first.' -ForegroundColor Red
+            exit 1
+        }
+    } catch { }
 }
 
 $bep = Join-Path $GameDir 'BepInEx'
 $data = Join-Path $GameDir 'Rhythm Doctor_Data'
+
+# Standard install: the patcher owns Assembly-CSharp / TempoStudio.Core / DOTween and the two
+# Unity JSON files, and it is the only thing that can put the original assemblies back.
+$patcher = Join-Path $GameDir 'DetRender\RDDetRender.Patcher.exe'
+if (Test-Path $patcher) {
+    Write-Host '==> Reverting the on-disk patch' -ForegroundColor Cyan
+    & $patcher --uninstall --game $GameDir
+    if ($LASTEXITCODE -ne 0) { Write-Host "    patcher --uninstall returned $LASTEXITCODE" -ForegroundColor Yellow }
+}
 
 foreach ($t in @((Join-Path $bep 'patchers\RDDetRender'), (Join-Path $bep 'plugins\RDDetRender'))) {
     if (Test-Path $t) { Remove-Item -LiteralPath $t -Recurse -Force; Ok "removed $t" }
@@ -85,7 +98,7 @@ if ($RemoveLoader) {
         $p = Join-Path $GameDir $name
         if (Test-Path $p) { Remove-Item -LiteralPath $p -Recurse -Force; Ok "removed $name" }
     }
-} else {
+} elseif (Test-Path $bep) {
     Write-Host ''
     Write-Host 'BepInEx itself is still installed (harmless without plugins).' -ForegroundColor Yellow
     Write-Host 'Re-run with -RemoveLoader to delete it too.'

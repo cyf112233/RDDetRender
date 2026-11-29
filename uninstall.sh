@@ -66,7 +66,7 @@ if [ "$REMOVE_LOADER" = 1 ]; then
     for f in "$BEP_DIR/BepInEx" "$BEP_DIR/run_bepinex.sh" "$BEP_DIR/.doorstop_version" "$BEP_DIR/libdoorstop.so" "$BEP_DIR/libdoorstop.dylib"; do
         if [ -e "$f" ]; then rm -rf "$f"; ok "removed $f"; fi
     done
-else
+elif [ -d "$BEP_DIR/BepInEx" ]; then
     printf '\n    BepInEx itself is still installed (harmless without plugins).\n'
     printf '    Re-run with --remove-loader to delete it too.\n'
 fi

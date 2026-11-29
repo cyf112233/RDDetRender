@@ -1,57 +1,64 @@
-﻿# build\build-bepinex.ps1 - builds RD DetRender as a standard BepInEx 5 mod.
+﻿# optional\bepinex\build.ps1 - builds RD DetRender for the BepInEx install mode.
 #
-#   powershell -ExecutionPolicy Bypass -File .\build\build-bepinex.ps1
-#   powershell -ExecutionPolicy Bypass -File .\build\build-bepinex.ps1 -GameDir "D:\Steam\...\Rhythm Doctor"
+#   powershell -ExecutionPolicy Bypass -File .\optional\bepinex\build.ps1
+#   powershell -ExecutionPolicy Bypass -File .\optional\bepinex\build.ps1 -CompileOnly
 #
-# Produces, in the game folder:
-#   BepInEx\patchers\RDDetRender\RDDetRender.CecilPatcher.dll  (in-memory IL patcher)
-#   Rhythm Doctor_Data\Managed\RDDetRender.dll                 (the assembly the patched IL calls)
+# The standard installer patches Rhythm Doctor_Data on disk and does not use BepInEx at all.
+# This mode exists for two cases:
+#   * the machine already runs other BepInEx mods (RDEditorPlus, ...), so the patch should live
+#     in the preloader instead of rewriting files,
+#   * macOS / Linux, where running the .NET patcher needs mono but BepInEx's preloader is the
+#     natural way in.
 #
-# Produces, in build\out\:
-#   bepinex-patcher\RDDetRender.CecilPatcher.dll
-#   bepinex-plugin\RDDetRender.dll      <- plugin-flavoured build for macOS/Linux packages
-#
-# Assembly-CSharp.dll and the Unity JSON files are NOT touched.
+# Output
+#   build\out\bepinex-patcher\RDDetRender.CecilPatcher.dll   in-memory IL patch
+#   build\out\bepinex-plugin\RDDetRender.dll                 plugin entry point (Bootstrap.Init)
+#   <game>\BepInEx\patchers\RDDetRender\                     installed copies
+#   <game>\Rhythm Doctor_Data\Managed\RDDetRender.dll        the assembly the patched IL calls
 
 [CmdletBinding()]
 param(
     [string]$Compiler,
     [string]$GameDir,
-    [switch]$CompileOnly      # produce build\out only; do not touch the game folder
+    [switch]$CompileOnly
 )
 
-. (Join-Path $PSScriptRoot 'common.ps1')
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\build\common.ps1')
 
 $root = Get-RepoRoot
+$here = $PSScriptRoot
 $GameDir = Resolve-GameDir $GameDir
 $managed = Join-Path $GameDir 'Rhythm Doctor_Data\Managed'
 $bep = Join-Path $GameDir 'BepInEx'
 $core = Join-Path $bep 'core'
 $outDir = Join-Path $root 'build\out'
 
-if (-not (Test-Path (Join-Path $core 'BepInEx.dll'))) { Fail "BepInEx is not installed in '$GameDir' (no BepInEx\core\BepInEx.dll)." }
+if (-not (Test-Path (Join-Path $core 'BepInEx.dll'))) {
+    Fail "BepInEx is not installed in '$GameDir' (no BepInEx\core\BepInEx.dll). Install BepInEx 5.4.x first."
+}
 if (-not $CompileOnly -and (Get-Process -Name 'Rhythm Doctor' -ErrorAction SilentlyContinue)) { Fail 'Close the game first.' }
 
 $csc = Resolve-Csc $Compiler
 $fw = Get-NetFrameworkDir
 
 # ---------------------------------------------------------------------------------------------
-# 0. the renderer itself (build-mod.ps1 also downloads Mono.Cecil on first run)
+# 0. renderer assembly (shared with the standard build)
 # ---------------------------------------------------------------------------------------------
 if (-not (Test-Path (Join-Path $outDir 'RDDetRender.dll'))) {
     Write-Step 'Building the renderer first'
-    & (Join-Path $PSScriptRoot 'build-mod.ps1') -Compiler $csc -GameDir $GameDir -CompileOnly
+    & (Join-Path $root 'build\build-mod.ps1') -Compiler $csc -GameDir $GameDir -CompileOnly
     if ($LASTEXITCODE -ne 0) { Fail 'build-mod.ps1 failed' }
 }
 
 # ---------------------------------------------------------------------------------------------
 # 1. preloader patcher
 # ---------------------------------------------------------------------------------------------
-Write-Step 'Compiling BepInEx preloader patcher'
-# -CompileOnly keeps everything inside build\out so packaging does not need the game closed.
-$patcherDir = if ($CompileOnly) { Join-Path $outDir 'bepinex-patcher' } else { Join-Path $bep 'patchers\RDDetRender' }
+Write-Step 'Compiling the BepInEx preloader patcher'
+# Single source of truth for the artefact: build\out\bepinex-patcher. The install step copies it
+# into the game, so a packaging run (-CompileOnly) never has to touch the game folder.
+$patcherDir = Join-Path $outDir 'bepinex-patcher'
 New-Item -ItemType Directory -Force -Path $patcherDir | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $outDir 'bepinex-patcher') | Out-Null
 
 $cecil = Join-Path $core 'Mono.Cecil.dll'
 if (-not (Test-Path $cecil)) { $cecil = Join-Path $outDir 'Mono.Cecil.dll' }
@@ -63,23 +70,14 @@ $patcherArgs = @(
     ('/r:"' + (Join-Path $fw 'System.dll') + '"'),
     ('/r:"' + (Join-Path $fw 'System.Core.dll') + '"'),
     ('/r:"' + $cecil + '"'),
-    ('"' + (Join-Path $root 'src\BepInExPatcher.cs') + '"')
+    ('"' + (Join-Path $here 'BepInExPatcher.cs') + '"')
 )
 Invoke-Csc $csc $patcherArgs
-if (-not $CompileOnly) {
-    Copy-Item $cecil (Join-Path $patcherDir 'Mono.Cecil.dll') -Force
-    Copy-Item (Join-Path $patcherDir 'RDDetRender.CecilPatcher.dll') (Join-Path $outDir 'bepinex-patcher') -Force
-    Write-Ok 'patcher -> BepInEx\patchers\RDDetRender\'
-} else {
-    Write-Ok 'patcher -> build\out\bepinex-patcher\'
-}
+Copy-Item $cecil (Join-Path $patcherDir 'Mono.Cecil.dll') -Force
+Write-Ok 'patcher -> build\out\bepinex-patcher\'
 
 # ---------------------------------------------------------------------------------------------
-# 2. plugin-flavoured renderer (used by the macOS / Linux packages)
-#
-# Those platforms cannot edit the Unity JSON files as easily, so the renderer is loaded by
-# BepInEx as a plugin instead (BepInExPlugin.cs -> Bootstrap.Init). It is the same sources plus
-# one file, and the resulting assembly is pure IL, so it runs on Mono unchanged.
+# 2. plugin-flavoured renderer
 # ---------------------------------------------------------------------------------------------
 Write-Step 'Compiling the plugin-flavoured renderer'
 $pluginOut = Join-Path $outDir 'bepinex-plugin'
@@ -100,7 +98,7 @@ $pluginArgs = @(
     ('"' + (Join-Path $root 'src\StudioGui.cs') + '"'),
     ('"' + (Join-Path $root 'src\StudioLink.cs') + '"'),
     ('"' + (Join-Path $root 'src\SfxBaker.cs') + '"'),
-    ('"' + (Join-Path $root 'src\BepInExPlugin.cs') + '"')
+    ('"' + (Join-Path $here 'BepInExPlugin.cs') + '"')
 )
 $rsp = Join-Path $outDir 'plugin.rsp'
 [IO.File]::WriteAllLines($rsp, [string[]]$pluginArgs, (New-Object Text.ASCIIEncoding))
@@ -114,29 +112,33 @@ if ($CompileOnly) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# 3. install: mirror the renderer next to the patched assemblies
+# 3. install
 #
 # The IL patches name RDDetRender.* directly, and Mono resolves that from the folder the patched
-# assembly sits in, so this copy is load-bearing - a stale copy silently wins.
+# assembly sits in, so Managed\RDDetRender.dll is load-bearing for the Windows path (the plugin
+# dll is what macOS/Linux load). A stale copy silently wins, hence the overwrite.
 # ---------------------------------------------------------------------------------------------
-Write-Step 'Syncing the mod assembly'
-$modSrc = Join-Path $outDir 'RDDetRender.dll'
-if (-not (Test-Path $modSrc)) { Fail 'RDDetRender.dll not built - run build\build-mod.ps1 -CompileOnly' }
-Copy-Item $modSrc (Join-Path $managed 'RDDetRender.dll') -Force
+Write-Step 'Installing'
+Copy-Item (Join-Path $outDir 'RDDetRender.dll') (Join-Path $managed 'RDDetRender.dll') -Force
 Write-Ok 'mirror  -> Rhythm Doctor_Data\Managed\RDDetRender.dll'
 
-# A leftover plugin copy brings a second renderer (two bridge servers on port 51789).
+$patcherDst = Join-Path $bep 'patchers\RDDetRender'
+New-Item -ItemType Directory -Force -Path $patcherDst | Out-Null
+Copy-Item (Join-Path $patcherDir 'RDDetRender.CecilPatcher.dll') $patcherDst -Force
+Copy-Item (Join-Path $patcherDir 'Mono.Cecil.dll') $patcherDst -Force
+
+# Windows keeps the plugin folder empty: the renderer is started through the Unity JSON entry, and
+# a second entry point would build a second bridge on port 51789.
 $stalePlugin = Join-Path $bep 'plugins\RDDetRender'
 if (Test-Path $stalePlugin) {
     Remove-Item $stalePlugin -Recurse -Force
-    Write-Warn2 'removed stale BepInEx\plugins\RDDetRender (it would start a second renderer)'
+    Write-Warn2 'removed BepInEx\plugins\RDDetRender (it would start a second renderer)'
 }
 
 '{ "name": "RD Det Render Cecil Patcher", "version": "1.2.0", "author": "DetRender", "description": "In-memory IL patcher for RD DetRender" }' |
-    Set-Content -Path (Join-Path $patcherDir 'manifest.json') -Encoding ASCII
+    Set-Content -Path (Join-Path $patcherDst 'manifest.json') -Encoding ASCII
 
 Write-Host ''
-Write-Host 'DONE.' -ForegroundColor Green
-Write-Host '  - BepInEx\patchers\RDDetRender             : in-memory clock/audio/hold patch'
+Write-Host 'DONE (BepInEx mode).' -ForegroundColor Green
+Write-Host '  - BepInEx\patchers\RDDetRender              : in-memory clock/audio/hold patch'
 Write-Host '  - Rhythm Doctor_Data\Managed\RDDetRender.dll: the copy the patched IL calls into'
-Write-Host '  - the renderer is started by BepInEx, not by a plugin entry point'

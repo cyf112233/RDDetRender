@@ -5,22 +5,25 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1                     # auto-detect the game
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -GameDir "D:\...\Rhythm Doctor"
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Jvm                # ship the jpackage panel
-#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -FromZip .\dist\RDDetRender-1.2.0-win64-native.zip
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -BepInEx            # BepInEx mode (other mods)
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -FromZip .\release\RDDetRender-1.2.0-win64-native.zip
 #
 # What it does
 #   1. finds Rhythm Doctor (Steam registry + libraryfolders.vdf)
-#   2. downloads the release zip (BepInEx 5.4.23.6 + mod + ffmpeg + panel)
+#   2. downloads the release zip (renderer + ffmpeg + panel; the BepInEx variant adds the loader)
 #   3. merges it into the game folder
-#   4. wires RDDetRender.dll into Managed and the two Unity JSON files
+#   4. standard mode: runs DetRender\RDDetRender.Patcher.exe, which patches Assembly-CSharp,
+#      TempoStudio.Core and DOTween on disk and registers the renderer in the two Unity JSON files
+#      BepInEx mode:  runs wire-managed.ps1 instead; the preloader patches in memory
 #
-# Nothing in Rhythm Doctor_Data is rewritten except those two JSON files (backed up as
-# *.detrender_orig). Uninstall with uninstall.ps1.
+# Uninstall with uninstall.ps1.
 
 [CmdletBinding()]
 param(
     [string]$GameDir,
     [string]$Version = 'latest',
     [switch]$Jvm,
+    [switch]$BepInEx,
     [string]$FromZip,
     [string]$Repo = 'OWNER/rd-detrender'
 )
@@ -85,9 +88,20 @@ if (-not (Test-Path (Join-Path $GameDir 'Rhythm Doctor_Data\Managed\Assembly-CSh
 }
 Ok $GameDir
 
-if (Get-Process -Name 'Rhythm Doctor' -ErrorAction SilentlyContinue) {
-    Die 'Rhythm Doctor is running. Close it first.'
+function Check-NotRunning([string]$Dir) {
+    # Compare the process path with the target folder: another copy of the game elsewhere must
+    # not block the install, and the running copy would lock the assembly we need to replace.
+    foreach ($p in (Get-Process -Name 'Rhythm Doctor' -ErrorAction SilentlyContinue)) {
+        try {
+            $exe = $p.Path
+            if ($exe -and ((Split-Path -Parent $exe).TrimEnd('\') -eq $Dir.TrimEnd('\'))) {
+                Die 'Rhythm Doctor is running from that folder. Close it first.'
+            }
+        } catch { }
+    }
 }
+
+Check-NotRunning $GameDir
 
 $data = Join-Path $GameDir 'Rhythm Doctor_Data'
 $bep = Join-Path $GameDir 'BepInEx'
@@ -95,7 +109,7 @@ $bep = Join-Path $GameDir 'BepInEx'
 # ---------------------------------------------------------------------------------------------
 # 2. fetch the release zip
 # ---------------------------------------------------------------------------------------------
-$variant = if ($Jvm) { 'win64-jvm' } else { 'win64-native' }
+$variant = if ($BepInEx) { 'win64-bepinex' } elseif ($Jvm) { 'win64-jvm' } else { 'win64-native' }
 $asset = "RDDetRender-$AppVersion-$variant.zip"
 
 $tmpRoot = Join-Path $env:TEMP ('rddetrender_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -150,17 +164,28 @@ function Merge-Tree([string]$From, [string]$To) {
     }
 }
 Merge-Tree $stage $GameDir
-Ok 'merged (BepInEx, DetRender assets, panel)'
+Ok 'merged (DetRender assets, panel)'
 
 # ---------------------------------------------------------------------------------------------
-# 4. register the renderer with the Unity player
+# 4. apply the patch
+#
+# Standard: the .NET patcher rewrites Rhythm Doctor_Data on disk. No loader, no BepInEx - this is
+# the same code path the mod has always used, and it works with no other mod installed.
+# -BepInEx: BepInEx preloader does the same rewriting in memory, for machines that already run
+# other BepInEx mods (the on-disk patch would fight with them).
 # ---------------------------------------------------------------------------------------------
-$wire = Join-Path $GameDir 'wire-managed.ps1'
-if (Test-Path $wire) {
+if ($BepInEx) {
+    Step 'Registering the renderer with the Unity player'
+    $wire = Join-Path $GameDir 'wire-managed.ps1'
+    if (-not (Test-Path $wire)) { Die 'wire-managed.ps1 was not in the package.' }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $wire -GameDir $GameDir
     if ($LASTEXITCODE -ne 0) { Die 'wire-managed.ps1 failed.' }
 } else {
-    Warn 'wire-managed.ps1 was not in the package; RDDetRender.dll will not be loaded.'
+    Step 'Patching Rhythm Doctor_Data'
+    $patcher = Join-Path $GameDir 'DetRender\RDDetRender.Patcher.exe'
+    if (-not (Test-Path $patcher)) { Die "the package did not contain $patcher" }
+    & $patcher --game $GameDir
+    if ($LASTEXITCODE -ne 0) { Die "RDDetRender.Patcher.exe failed (exit $LASTEXITCODE)." }
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -168,12 +193,17 @@ if (Test-Path $wire) {
 # ---------------------------------------------------------------------------------------------
 Step 'Checking the installation'
 $checks = @(
-    @{ Path = (Join-Path $bep 'core\BepInEx.dll');                       What = 'BepInEx core' },
-    @{ Path = (Join-Path $bep 'patchers\RDDetRender\RDDetRender.CecilPatcher.dll'); What = 'IL patcher' },
     @{ Path = (Join-Path $data 'Managed\RDDetRender.dll');               What = 'renderer assembly' },
-    @{ Path = (Join-Path $GameDir 'winhttp.dll');                        What = 'Doorstop proxy' },
+    @{ Path = (Join-Path $data 'Managed\Assembly-CSharp.dll.detrender_orig'); What = 'Assembly-CSharp backup' },
     @{ Path = (Join-Path $GameDir 'DetRender\tools\ffmpeg\ffmpeg.exe');  What = 'ffmpeg' }
 )
+if ($BepInEx) {
+    $checks += @{ Path = (Join-Path $bep 'core\BepInEx.dll'); What = 'BepInEx core' }
+    $checks += @{ Path = (Join-Path $bep 'patchers\RDDetRender\RDDetRender.CecilPatcher.dll'); What = 'IL patcher' }
+    $checks += @{ Path = (Join-Path $GameDir 'winhttp.dll'); What = 'Doorstop proxy' }
+} else {
+    $checks += @{ Path = (Join-Path $GameDir 'DetRender\RDDetRender.Patcher.exe'); What = 'disk patcher' }
+}
 $missing = 0
 foreach ($c in $checks) {
     if (Test-Path $c.Path) { Ok $c.What } else { Warn ("missing: " + $c.What); $missing++ }
