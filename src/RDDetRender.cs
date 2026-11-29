@@ -1319,6 +1319,8 @@ namespace RDDetRender
         private double _clockAtFrame0;   // synthetic clock value of frame 0
         private readonly List<SfxCue> _sfx = new List<SfxCue>();
         private readonly Dictionary<string, double> _sfxDurCache = new Dictionary<string, double>();
+        // sample channel count per sfx file; mono needs a different up-mix than aformat's
+        private readonly Dictionary<string, int> _sfxChanCache = new Dictionary<string, int>();
         // name -> resolved file (or null) for the live outro scan, which runs while capturing
         private readonly Dictionary<string, string> _cuePathCache = new Dictionary<string, string>();
         private int _sfxUnresolved;
@@ -2943,7 +2945,63 @@ namespace RDDetRender
         }
 
         /// <summary>
-        /// Timeline position where the last scheduled cue stops sounding, using the resolved cue
+        /// Channel count of a cue sample: 1 mono, 2 stereo, -1 other, 0 unknown.
+        ///
+        /// The bake cache is a plain 44-byte-header PCM wav (SfxBaker/SfxBank write it), so the
+        /// header answers for free. A level can also point a cue straight at a wav/ogg/mp3 in its
+        /// own folder; those are asked to ffmpeg once and then cached, because the up-mix has to
+        /// know whether the sample is mono.
+        /// </summary>
+        private int SfxFileChannels(string path, string ffmpeg)
+        {
+            if (string.IsNullOrEmpty(path)) return 0;
+            int cached;
+            if (_sfxChanCache.TryGetValue(path, out cached)) return cached;
+
+            int channels = 0;
+            try
+            {
+                using (FileStream fs = File.OpenRead(path))
+                {
+                    byte[] head = new byte[44];
+                    if (fs.Read(head, 0, head.Length) >= 44 &&
+                        head[0] == 'R' && head[1] == 'I' && head[2] == 'F' && head[3] == 'F' &&
+                        head[8] == 'W' && head[9] == 'A' && head[10] == 'V' && head[11] == 'E')
+                        channels = BitConverter.ToInt16(head, 22);
+                }
+                if (channels == 0 && !string.IsNullOrEmpty(ffmpeg) && File.Exists(ffmpeg))
+                    channels = ProbeChannelsFfmpeg(ffmpeg, path);
+            }
+            catch { }
+
+            _sfxChanCache[path] = channels;
+            return channels;
+        }
+
+        /// <summary>Reads the channel layout out of ffmpeg's "Stream ... Audio: ... Hz, mono" line.</summary>
+        private int ProbeChannelsFfmpeg(string ffmpeg, string path)
+        {
+            string tail;
+            RunFfmpeg(ffmpeg, "-hide_banner -nostdin -i \"" + path + "\"", 8000, out tail);
+            if (string.IsNullOrEmpty(tail)) return 0;
+            string[] lines = tail.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i];
+                if (line.IndexOf("Audio:", StringComparison.Ordinal) < 0) continue;
+                int hz = line.IndexOf(" Hz, ", StringComparison.Ordinal);
+                if (hz < 0) continue;
+                int comma = line.IndexOf(',', hz + 5);
+                string layout = (comma > hz ? line.Substring(hz + 5, comma - hz - 5) : line.Substring(hz + 5)).Trim();
+                if (layout == "mono") return 1;
+                if (layout == "stereo") return 2;
+                return -1;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// A timeline position where the last scheduled cue stops sounding, using the resolved cue
         /// list. Only valid after ResolveSfxCues() (i.e. at mixdown time).
         /// </summary>
         private double SfxTimelineEnd()
@@ -3100,6 +3158,9 @@ namespace RDDetRender
                 }
                 int[] fanout = new int[nextInput];
                 for (int i = 0; i < count; i++) fanout[cueInput[i]]++;
+                bool[] monoIn = new bool[nextInput];
+                for (int i = 0; i < count; i++)
+                    monoIn[cueInput[i]] = SfxFileChannels(_sfx[start + i].file, exe) == 1;
 
                 StringBuilder g = new StringBuilder(65536);
                 g.Append("[0:a]aformat=channel_layouts=stereo,aresample=48000,apad,volume=").Append(n).Append("[base]");
@@ -3108,7 +3169,14 @@ namespace RDDetRender
                 {
                     int m = fanout[k];
                     if (m <= 0) continue;
-                    g.Append(";[").Append(k).Append(":a]aformat=channel_layouts=stereo,aresample=48000");
+                    g.Append(";[").Append(k).Append(":a]");
+                    // aformat's mono -> stereo up-mix is power preserving: each side gets 1/sqrt(2),
+                    // i.e. 3 dB down. Unity plays a mono clip straight into both speakers at full
+                    // level, and the song (already stereo) passes through aformat untouched, so using
+                    // aformat here made every mono sound 3 dB quieter than the game mixes it - that is
+                    // the "sfx got quiet" difference. pan duplicates the channel instead, at unity.
+                    if (monoIn[k]) g.Append("pan=stereo|c0=c0|c1=c0,aresample=48000");
+                    else g.Append("aformat=channel_layouts=stereo,aresample=48000");
                     if (m == 1) g.Append("[f").Append(k).Append(']');
                     else
                     {
