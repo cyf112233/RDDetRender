@@ -1654,7 +1654,6 @@ namespace RDDetRender
             }
             sb.Append(",\"audioStart\":").Append(_audioStart.ToString("0.0000", CultureInfo.InvariantCulture));
             sb.Append(",\"clockAtFrame0\":").Append(_clockAtFrame0.ToString("0.0000", CultureInfo.InvariantCulture));
-            sb.Append(",\"audioStart\":").Append(_audioStart.ToString("0.000", CultureInfo.InvariantCulture));
             sb.Append(",\"elapsed\":").Append(_phase == Phase.Idle ? "0" : ((DateTime.UtcNow - _startedAt).TotalSeconds).ToString("0.0", CultureInfo.InvariantCulture));
             sb.Append(",\"cps\":").Append(_captureFps.ToString("0.0", CultureInfo.InvariantCulture));
             sb.Append(",\"mode\":\"").Append(Escape(_sinkNote)).Append('"');
