@@ -14,7 +14,7 @@ BASE="-hide_banner -loglevel error -y"
 BG="color=c=0x0B0D12:s=1920x1080:d=%s:r=60"
 
 # ---------------------------------------------------------------- soundtrack (57 s, from the footage)
-"$FF" $BASE -ss 55 -t 66 -i "$A" -vn \
+"$FF" $BASE -ss 45 -t 66 -i "$A" -vn \
   -af "afade=t=in:st=0:d=1.5,afade=t=out:st=63.5:d=2.0,volume=0.85" \
   -c:a pcm_s16le song.wav
 
@@ -46,7 +46,7 @@ drawtext=fontfile='$REG':text='游戏一帧一帧停下来，拍好一张，再�
   -t 9 -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 60 -an s3.mp4
 
 # ---------------------------------------------------------------- 4. the sound (9 s)
-"$FF" $BASE -ss 85 -t 9 -i "$A" -vf "\
+"$FF" $BASE -ss 69 -t 9 -i "$A" -vf "\
 scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=60,\
 drawbox=x=0:y=780:w=1920:h=300:color=0x0B0D12@0.80:t=fill,\
 drawbox=x=96:y=852:w=64:h=4:color=0xE23B3B@1:t=fill,\
